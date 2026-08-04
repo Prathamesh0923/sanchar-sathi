@@ -1,0 +1,234 @@
+// Sanchar Saathi · Bot Studio — data model
+// Mirrors the Admin Guide (sections 1-10) and the 3-Bot Cookbook.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------------------------------------------------------------- Section 8 · Users & Access
+
+enum Role {
+  ADMIN
+  BUILDER
+  OPERATOR
+  VIEWER
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(VIEWER)
+  mustReset    Boolean  @default(true)
+  createdAt    DateTime @default(now())
+}
+
+// ---------------------------------------------------------------- Section 10 · Bot Builder
+
+enum BotStatus {
+  DRAFT
+  PUBLISHED
+}
+
+/// The nine block types from the palette (Admin Guide 10.3, Cookbook cheat-sheet).
+enum BlockType {
+  START
+  ASK_LANGUAGE
+  MESSAGE
+  QUESTION
+  MENU
+  MODULE
+  CONDITION
+  HANDOVER
+  END
+}
+
+model Bot {
+  id          String    @id @default(cuid())
+  name        String
+  description String    @default("")
+  status      BotStatus @default(DRAFT)
+  /// Trigger keyword used to route a message on the shared number (10.5)
+  keyword     String?   @unique
+  /// Language codes the bot offers at the start of a chat
+  languages   String[]  @default(["en"])
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  blocks     Block[]
+  edges      Edge[]
+  sessions   ChatSession[]
+  grievances Grievance[]
+}
+
+model Block {
+  id      String    @id @default(cuid())
+  botId   String
+  bot     Bot       @relation(fields: [botId], references: [id], onDelete: Cascade)
+  type    BlockType
+  /// Label doubles as the variable name for QUESTION blocks
+  label   String    @default("")
+  /// Message / prompt shown to the citizen
+  message String    @default("")
+  /// Service module key for MODULE blocks (see src/lib/modules.ts)
+  module  String?
+  /// MENU choices and CONDITION branches: [{ key, text }]
+  options Json      @default("[]")
+  x       Int       @default(0)
+  y       Int       @default(0)
+
+  outgoing Edge[] @relation("edgeFrom")
+  incoming Edge[] @relation("edgeTo")
+
+  @@index([botId])
+}
+
+model Edge {
+  id     String  @id @default(cuid())
+  botId  String
+  bot    Bot     @relation(fields: [botId], references: [id], onDelete: Cascade)
+  fromId String
+  from   Block   @relation("edgeFrom", fields: [fromId], references: [id], onDelete: Cascade)
+  toId   String
+  to     Block   @relation("edgeTo", fields: [toId], references: [id], onDelete: Cascade)
+  /// Which MENU option / CONDITION branch this edge belongs to (null = default next)
+  branch String?
+
+  @@index([botId])
+}
+
+// ---------------------------------------------------------------- Chats (preview + WhatsApp)
+
+enum SessionStatus {
+  ACTIVE
+  ENDED
+  HANDED_OVER
+}
+
+model ChatSession {
+  id        String        @id @default(cuid())
+  botId     String
+  bot       Bot           @relation(fields: [botId], references: [id], onDelete: Cascade)
+  /// "preview" (live simulator) or "whatsapp"
+  channel   String        @default("preview")
+  phone     String        @default("+91 90000 00000")
+  language  String        @default("en")
+  /// Answers collected so far, keyed by the Question block's label
+  variables Json          @default("{}")
+  cursor    String?
+  status    SessionStatus @default(ACTIVE)
+  startedAt DateTime      @default(now())
+  endedAt   DateTime?
+
+  messages   Message[]
+  grievances Grievance[]
+
+  @@index([botId])
+}
+
+model Message {
+  id        String      @id @default(cuid())
+  sessionId String
+  session   ChatSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  /// IN = from citizen, OUT = from bot/agent
+  direction String
+  text      String
+  createdAt DateTime    @default(now())
+
+  @@index([sessionId])
+}
+
+/// Questions the bot could not answer — surfaced on Analytics.
+model UnhandledQuery {
+  id        String   @id @default(cuid())
+  text      String
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------- Section 4 · Grievances
+
+enum GrievanceStatus {
+  OPEN
+  IN_PROGRESS
+  ESCALATED
+  RESOLVED
+  CLOSED
+}
+
+model Grievance {
+  id          String          @id @default(cuid())
+  ticket      String          @unique
+  phone       String
+  category    String          @default("General")
+  description String          @default("")
+  status      GrievanceStatus @default(OPEN)
+  /// Citizen's answers carried over from the chat as context
+  context     Json            @default("{}")
+  /// 1-5 stars, given by the citizen after resolution
+  rating      Int?
+  botId       String?
+  bot         Bot?            @relation(fields: [botId], references: [id])
+  sessionId   String?
+  session     ChatSession?    @relation(fields: [sessionId], references: [id])
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+  resolvedAt  DateTime?
+}
+
+// ---------------------------------------------------------------- Section 5 · Knowledge Base
+
+model KbEntry {
+  id        String   @id @default(cuid())
+  question  String
+  answer    String
+  module    String?
+  createdAt DateTime @default(now())
+}
+
+// ---------------------------------------------------------------- Section 6 · WhatsApp Templates
+
+enum TemplateStatus {
+  DRAFT
+  SUBMITTED
+  APPROVED
+  REJECTED
+}
+
+model WaTemplate {
+  id        String         @id @default(cuid())
+  name      String         @unique
+  category  String         @default("UTILITY")
+  language  String         @default("en")
+  body      String
+  status    TemplateStatus @default(DRAFT)
+  createdAt DateTime       @default(now())
+  updatedAt DateTime       @updatedAt
+}
+
+// ---------------------------------------------------------------- Section 3 · Service Modules
+
+/// DPDP: the citizen's details go to the government API and are NOT retained.
+/// Only the module, a reference number and a status are kept.
+model ModuleRequest {
+  id        String   @id @default(cuid())
+  module    String
+  reference String   @unique
+  status    String   @default("Submitted")
+  sessionId String?
+  createdAt DateTime @default(now())
+
+  @@index([module])
+}
+
+// ---------------------------------------------------------------- Section 9 · WhatsApp settings
+
+model Setting {
+  key   String @id
+  value String
+}

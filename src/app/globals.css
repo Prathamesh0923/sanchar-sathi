@@ -1,26 +1,83 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/*
+ * Sanchar Saathi · Bot Studio
+ * Palette taken from the Admin Guide and the Cookbook: deep navy chrome,
+ * teal accents, and one colour per block type in the builder.
+ */
+@theme {
+  --color-navy-900: #0e2740;
+  --color-navy-800: #14304a;
+  --color-navy-700: #1d4266;
+  --color-navy-600: #2b5a86;
+  --color-teal-700: #0d6c76;
+  --color-teal-600: #0e7c86;
+  --color-teal-500: #17939e;
+  --color-paper: #f4f6f9;
+  --color-line: #dfe5ec;
+  --color-ink: #1f2d3d;
+  --color-muted: #5b6b7d;
+
+  /* Block colours, matching the Cookbook legend */
+  --color-block-terminal: #eef1f8;
+  --color-block-io: #17939e;
+  --color-block-menu: #e08a2e;
+  --color-block-module: #14304a;
+  --color-block-condition: #e08a2e;
+  --color-block-handover: #d1495b;
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial,
+    sans-serif;
+}
+
+/* The canvas grid in the Bot Builder */
+.canvas-grid {
+  background-color: #fbfcfe;
+  background-image:
+    linear-gradient(to right, #e9eef4 1px, transparent 1px),
+    linear-gradient(to bottom, #e9eef4 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* WhatsApp-style chat backdrop for the live simulator */
+.chat-wallpaper {
+  background-color: #e9e2d9;
+  background-image: radial-gradient(#dcd4c8 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.pop-in {
+  animation: pop-in 160ms ease-out;
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+::-webkit-scrollbar-thumb {
+  background: #c9d3de;
+  border-radius: 8px;
+  border: 2px solid transparent;
+  background-clip: content-box;
 }
